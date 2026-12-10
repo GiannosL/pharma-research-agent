@@ -128,36 +128,24 @@ def get_relations(node: Drug | Target | Disease, relationships: EdgeDictionary) 
     """Assign the node's related entity IDs and return the updated node."""
     if isinstance(node, Drug):
         node.related_targets = list(dict.fromkeys(
-            target.id
-            for drug, target in relationships["drug_target"].relationships
-            if drug.id == node.id
+            target.id for drug, target in relationships["drug_target"].relationships if drug.id == node.id
         ))
         node.related_diseases = list(dict.fromkeys(
-            disease.id
-            for drug, disease in relationships["drug_disease"].relationships
-            if drug.id == node.id
+            disease.id for drug, disease in relationships["drug_disease"].relationships if drug.id == node.id
         ))
     elif isinstance(node, Target):
         node.related_drugs = list(dict.fromkeys(
-            drug.id
-            for drug, target in relationships["drug_target"].relationships
-            if target.id == node.id
+            drug.id for drug, target in relationships["drug_target"].relationships if target.id == node.id
         ))
         node.related_diseases = list(dict.fromkeys(
-            disease.id
-            for target, disease in relationships["target_disease"].relationships
-            if target.id == node.id
+            disease.id for target, disease in relationships["target_disease"].relationships if target.id == node.id
         ))
     else:
         node.related_drugs = list(dict.fromkeys(
-            drug.id
-            for drug, disease in relationships["drug_disease"].relationships
-            if disease.id == node.id
+            drug.id for drug, disease in relationships["drug_disease"].relationships if disease.id == node.id
         ))
         node.related_targets = list(dict.fromkeys(
-            target.id
-            for target, disease in relationships["target_disease"].relationships
-            if disease.id == node.id
+            target.id for target, disease in relationships["target_disease"].relationships if disease.id == node.id
         ))
 
     return node
