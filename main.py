@@ -6,8 +6,7 @@ def main():
     research_assistant = initialize_agent(model="qwen3.5:2b")
     
     user_query = """
-    Investigate the potential of repurposing metformin
-    for liver fibrosis.
+    Investigate the potential of repurposing metformin for liver fibrosis.
 
     Identify:
     1. Known indications of metformin.

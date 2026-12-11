@@ -1,4 +1,5 @@
 from enum import Enum
+import networkx as nx
 from pydantic import BaseModel, Field, ConfigDict
 
 
@@ -189,6 +190,24 @@ class Graph(BaseModel):
     @property
     def edge_count(self) -> int:
         return len(self.edges)
+
+    @property
+    def networkx_format(self) -> nx.Graph:
+        graph = nx.Graph()
+        graph.add_nodes_from(self.nodes)
+        graph.add_edges_from(
+            (
+                edge.source,
+                edge.target,
+                {
+                    "relation": edge.relation,
+                    "display_relation": edge.display_relation,
+                    "knowledge_source": edge.knowledge_source,
+                },
+            )
+            for edge in self.edges
+        )
+        return graph
 
     def count_nodes_of_type(self, node_type: NodeType) -> int:
         return len(self.nodes_of_type(node_type=node_type))
