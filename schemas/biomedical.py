@@ -289,4 +289,3 @@ class Graph(BaseModel):
                 common_edges.append(edge)
 
         return common_edges
-

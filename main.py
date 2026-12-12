@@ -3,7 +3,7 @@ from agent.researcher import initialize_agent
 
 def main():
     #
-    research_assistant = initialize_agent(model="qwen3.5:2b")
+    research_assistant = initialize_agent(model="qwen3.5:0.8b")
     
     user_query = """
     Investigate the potential of repurposing metformin for liver fibrosis.
@@ -18,9 +18,8 @@ def main():
     information and discuss the limitations.
     """
 
-    response = research_assistant.run(query=user_query, max_iter=50)
+    response = research_assistant.run(query=user_query, max_iter=5)
     print(response)
-
 
     print("[x] Done! [x]")
 
