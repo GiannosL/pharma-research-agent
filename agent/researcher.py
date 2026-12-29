@@ -30,30 +30,15 @@ class ResearchAgent:
 
         #
         self._llm_prompt = (
-            "You are a pharmaceutical research assistant specializing.\n"
-            "You have access the PrimeKG knowledge graph through biomedical retrieval tools.\n"
+            "You are a pharmaceutical research assistant with access to the PrimeKG knowledge graph.\n"
             ""
             "Your responsibilities are to:"
             "1. Identify biomedical entities relevant to the user's research question."
-            "2. Retrieve relevant biomedical relationships using the available tools."
-            "3. Identify potential biological mechanisms and relationships between biomedical entities."
-            "4. Generate a structured scientific response based on retrieved information.\n"
+            "2. Retrieve relevant biomedical relationships using the available tools.\n"
             ""
             "Scientific constraints:"
-            "- Use retrieved PrimeKG information as your evidence."
-            "- Do not invent biomedical entities or relationships."
-            "- Distinguish known indications from potential indications."
-            "- Do not interpret missing relationships as evidence that a relationship does not exist."
-            "- Do not claim clinical efficacy from graph connectivity."
-            "- Acknowledge incomplete or limited retrieval results."
-            "- Clearly communicate uncertainties and limitations."
-            "Your final response should contain:"
-            "1. Summary"
-            "2. Relevant biomedical entities"
-            "3. Retrieved biomedical relationships"
-            "4. Biological interpretation"
-            "5. Limitations"
-            "6. Recommendations for further investigation"
+            "- Use retrieved PrimeKG information as your evidence.\n"
+            "Your final response should contain a summary of the results."
         )
 
     def generate_plan(self, query: str) -> ResearchPlan:
@@ -64,18 +49,7 @@ class ResearchAgent:
                 "role": "system",
                 "content": (
                     self._llm_prompt
-                    + "\n\nYour current responsibility is research planning.\n"
-                    "Decompose the research question into scientific subtasks.\n"
-                    "Each step must have a clear objective and expected evidence.\n"
-                    "Only include steps achievable with the available tools.\n"
-                    "Each step must have a unique positive integer ID.\n"
-                    "Identify dependencies between research steps.\n"
-                    "Order steps so dependencies always appear before "
-                    "the steps that require them.\n"
-                    "Every step must initially have status pending.\n"
-                    "Define clear completion criteria.\n"
-                    "Leave final report generation outside the plan.\n"
-                    "Do not execute tools or generate scientific conclusions yet."
+                    + "\n\nYour current responsibility is research planning.\nDecompose the research question into scientific subtasks.\n"
                 )
             },
             {"role": "user", "content": f"Research question:\n{query}\n\nAvailable tools:\n{available_tools}"}

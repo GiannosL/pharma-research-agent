@@ -199,6 +199,7 @@ class PrimeKGTools:
             self.get_common_entities,
         ]
 
+
 def get_primekg(file_name: str):
     # convert file to path object
     file_path = Path(file_name).resolve()
@@ -242,4 +243,3 @@ def get_primekg(file_name: str):
         nodes=sorted(set(all_nodes), key=lambda node: (node.node_type.value, node.node_name)),
         edges=all_edges,
         )
-
