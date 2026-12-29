@@ -1,3 +1,4 @@
+import pickle
 import pandas as pd
 import networkx as nx
 from pathlib import Path
@@ -200,9 +201,19 @@ class PrimeKGTools:
         ]
 
 
-def get_primekg(file_name: str):
+def get_primekg(raw_file_name: str, pkl_file_name: str) -> Graph:
     # convert file to path object
-    file_path = Path(file_name).resolve()
+    pkl_path = Path(pkl_file_name).resolve()
+    # if Graph object already exists for PrimeKG load it and return it
+    if pkl_path.exists():
+        #
+        with open(pkl_path, "rb") as stream:
+            graph_obj = pickle.load(stream)
+        
+        return graph_obj
+
+    # convert file to path object
+    file_path = Path(raw_file_name).resolve()
 
     if not file_path.is_file():
         raise ValueError(f"File not found: {file_path}")
@@ -239,7 +250,14 @@ def get_primekg(file_name: str):
         all_nodes.append(target_node)
         all_edges.append(relationship)
 
-    return Graph(
+    # generate graph object
+    my_graph = Graph(
         nodes=sorted(set(all_nodes), key=lambda node: (node.node_type.value, node.node_name)),
         edges=all_edges,
         )
+    
+    # save output graph object
+    with open(pkl_path, "wb") as stream:
+        pickle.dump(my_graph, stream)
+
+    return my_graph

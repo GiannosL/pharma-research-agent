@@ -3,7 +3,11 @@ from agent.researcher import initialize_agent
 
 def main():
     #
-    research_assistant = initialize_agent(model="qwen3.5:0.8b")
+    research_assistant = initialize_agent(
+        model="qwen3.5:0.8b",
+        primekg_file="data/primekg/kg_debug.csv",
+        primekg_pkl="data/primekg/graph.pkl",
+        )
     
     user_query = """
     Investigate the potential of repurposing metformin for liver fibrosis.
@@ -13,9 +17,6 @@ def main():
     2. Molecular targets of metformin.
     3. Proteins associated with liver fibrosis.
     4. Potential shared molecular mechanisms.
-
-    Base your conclusions on retrieved PrimeKG
-    information and discuss the limitations.
     """
 
     response = research_assistant.run(query=user_query, max_iter=5)

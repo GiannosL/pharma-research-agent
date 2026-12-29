@@ -1,5 +1,6 @@
 from enum import Enum
 import networkx as nx
+from functools import cached_property
 from pydantic import BaseModel, Field, ConfigDict
 
 
@@ -191,7 +192,7 @@ class Graph(BaseModel):
     def edge_count(self) -> int:
         return len(self.edges)
 
-    @property
+    @cached_property
     def networkx_format(self) -> nx.Graph:
         graph = nx.Graph()
         graph.add_nodes_from(self.nodes)
