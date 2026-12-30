@@ -8,7 +8,7 @@ from schemas.research import ResearchStep, ResearchPlan, Evidence
 
 def initialize_agent(model: str, primekg_file: str, primekg_pkl: str) -> ResearchAgent:
     # generate graph structure
-    primekg = get_primekg(raw_file_name=primekg_file, pkl_file_name=primekg_pkl)
+    primekg = get_primekg(file_path=primekg_file, graph_path=primekg_pkl)
     primekg_toolset = PrimeKGTools(graph=primekg)
     print("[ ] Data loaded!")
 
