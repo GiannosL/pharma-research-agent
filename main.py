@@ -5,7 +5,7 @@ def main():
     #
     research_assistant = initialize_agent(
         model="qwen3.5:0.8b",
-        primekg_file="data/primekg/kg_debug.csv",
+        primekg_file="data/primekg/kg.csv",
         primekg_pkl="data/primekg/graph.pkl",
         )
     

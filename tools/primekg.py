@@ -2,14 +2,18 @@ import pickle
 import pandas as pd
 import networkx as nx
 from pathlib import Path
-from itertools import islice
+from itertools import chain, islice
 
-from schemas.biomedical import Node, Edge, Graph, NodeType, RelationType
+from schemas.primekg import PrimeKG
 
 
 class PrimeKGTools:
-    def __init__(self, graph: Graph):
+    def __init__(self, graph: PrimeKG):
+        # PrimeKG object
         self._graph = graph
+        # maximum limit for lists returned by the tools
+        self._max_result_limit = 100
+
 
     def search_nodes(self, name: str, node_type: str = "", limit: int = 20) -> dict:
         """
@@ -22,69 +26,98 @@ class PrimeKGTools:
                 Leave empty to search all types.
             limit: Maximum number of returned entities.
         """
+        # maximum results returned
+        limit = max(1, min(limit, self._max_result_limit))
 
-        limit = max(1, min(limit, 20))
+        query = name.strip().casefold()
+        if not query:
+            return {"truncated": False, "nodes": []}
 
-        results = self._graph.search_nodes(
-            name=name,
-            node_type=(NodeType(node_type) if node_type else None),
-            limit=limit + 1
+        type_filter = node_type.strip().casefold()
+        results = [
+            {"node_type": current_node_type, "node_name": node_name}
+            for current_node_type, node_names in self._graph.node_dictionary.items()
+            if not type_filter or current_node_type.casefold() == type_filter
+            for node_name in node_names
+            if query in node_name.casefold()
+        ]
+        results.sort(
+            key=lambda node: (
+                node["node_name"].casefold() != query,
+                node["node_name"].casefold(),
+            )
+        )
+
+        res_dict = {"truncated": len(results) > limit, "nodes": results[:limit]}
+
+        return res_dict
+
+    def get_edges(self, node_name: str, relation: str = "", display_relation: str = "", limit: int = 20) -> dict:
+        """Retrieve edges connected to a node in PrimeKG.
+
+        Args:
+            node_name: Exact entity name to search for.
+            relation: Relationship type; leave empty to include all types.
+            display_relation: Not available in the current PrimeKG data model.
+            limit: Maximum number of returned relationships.
+        """
+        limit = max(1, min(limit, self._max_result_limit))
+
+        query = node_name.strip().casefold()
+        if not query:
+            return {"truncated": False, "edges": []}
+
+        if display_relation.strip():
+            raise ValueError("Filtering by display_relation is unavailable; PrimeKG stores relation only.")
+
+        relation_filter = relation.strip().casefold()
+        results = [
+            {"source": source, "target": target, "relation": edge_type}
+            for edge_type, edge_pairs in self._graph.edge_dictionary.items()
+            if not relation_filter or edge_type.casefold() == relation_filter
+            for source, target in edge_pairs
+            if query in (source.casefold(), target.casefold())
+        ]
+        results.sort(
+            key=lambda edge: (edge["relation"].casefold(), edge["source"].casefold(), edge["target"].casefold())
         )
 
         return {
             "truncated": len(results) > limit,
-            "nodes": [node.model_dump(mode="json") for node in results[:limit]]
+            "edges": results[:limit],
         }
 
-    def get_edges(self, node_name: str, relation: str = "", display_relation: str = "", limit: int = 20) -> dict:
-            """
-            Retrieve relationships connected to a biomedical
-            entity in PrimeKG.
-
-            Args:
-                node_name: Exact entity name obtained from
-                    the search_nodes tool.
-                relation: Relationship type, such as indication,
-                    drug_protein or disease_protein.
-                    Leave empty for all relationship types.
-                display_relation: Specific relationship label,
-                    such as target, enzyme or transporter.
-                limit: Maximum number of returned relationships.
-            """
-
-            limit = max(1, min(limit, 20))
-
-            results = self._graph.get_edges(
-                node_name=node_name,
-                relation=(RelationType(relation) if relation else None),
-                display_relation=display_relation or None,
-                limit=limit + 1
-            )
-
-            return {
-                "truncated": len(results) > limit,
-                "edges": [edge.model_dump(mode="json") for edge in results[:limit]]
-            }
-
     def get_edges_between(self, src_name: str, tgt_name: str, limit: int = 20) -> dict:
-            """
-            Retrieve direct relationships between two
-            biomedical entities in PrimeKG.
+        """Retrieve direct relationships between two PrimeKG entities.
 
-            Args:
-                src_name: Exact name of the first entity.
-                tgt_name: Exact name of the second entity.
-                limit: Maximum number of returned relationships.
-            """
+        Args:
+            src_name: Name of the first entity.
+            tgt_name: Name of the second entity.
+            limit: Maximum number of returned relationships.
+        """
+        limit = max(1, min(limit, self._max_result_limit))
+        #
+        source_query = src_name.strip().casefold()
+        target_query = tgt_name.strip().casefold()
+        if not source_query or not target_query:
+            return {"truncated": False, "edges": []}
+       # 
+        results = [
+            {"source": source, "target": target, "relation": edge_type}
+            for edge_type, edge_pairs in self._graph.edge_dictionary.items()
+            for source, target in edge_pairs
+            if (source.casefold() == source_query and target.casefold() == target_query)
+            or (source.casefold() == target_query and target.casefold() == source_query)
+        ]
+        results.sort(
+            key=lambda edge: (
+                edge["relation"].casefold(),
+                edge["source"].casefold(),
+                edge["target"].casefold(),
+            )
+        )
 
-            limit = max(1, min(limit, 20))
-
-            results = self._graph.get_edges_between(src_name=src_name, tgt_name=tgt_name)
-
-            return {
-                "truncated": len(results) > limit,
-                "edges": [edge.model_dump(mode="json") for edge in results[:limit]]
-            }
+        return {"truncated": len(results) > limit, "edges": results[:limit],}
 
     def get_shortest_paths(self, src_name: str, tgt_name: str, limit: int = 20) -> dict:
         """
@@ -95,6 +128,7 @@ class PrimeKGTools:
             tgt_name: Name or partial name of the target entity.
             limit: Maximum number of shortest paths to return.
         """
+        limit = max(1, min(limit, self._max_result_limit))
         source_results = self.search_nodes(name=src_name, limit=20)
         target_results = self.search_nodes(name=tgt_name, limit=20)
 
@@ -103,10 +137,9 @@ class PrimeKGTools:
         if not target_results["nodes"]:
             raise ValueError(f"No nodes found matching '{tgt_name}'")
 
-        source_nodes = [Node.model_validate(node) for node in source_results["nodes"]]
-        target_nodes = [Node.model_validate(node) for node in target_results["nodes"]]
-        network = self._graph.networkx_format
-
+        source_nodes = {node["node_name"] for node in source_results["nodes"]}
+        target_nodes = {node["node_name"] for node in target_results["nodes"]}
+        network = nx.Graph(self._graph.graph)
         paths = []
         seen_paths = set()
         for source in source_nodes:
@@ -115,27 +148,19 @@ class PrimeKGTools:
                     continue
 
                 for path in islice(nx.shortest_simple_paths(network, source, target), limit + 1):
-                    path_key = tuple(
-                        (node.node_type.value, node.node_name, node.node_source, node.node_id) for node in path
-                    )
-                    reverse_path_key = tuple(reversed(path_key))
-                    canonical_path_key = min(path_key, reverse_path_key)
-                    if canonical_path_key not in seen_paths:
-                        seen_paths.add(canonical_path_key)
+                    path = tuple(path)
+                    path_key = min(path, tuple(reversed(path)))
+                    if path_key not in seen_paths:
+                        seen_paths.add(path_key)
                         paths.append(path)
 
         paths.sort(
-            key=lambda path: (
-                len(path),
-                tuple(
-                    (node.node_type.value, node.node_name, node.node_source, node.node_id) for node in path
-                ),
-            )
+            key=lambda path: (len(path), tuple(node.casefold() for node in path), path)
         )
 
         return {
             "truncated": (source_results["truncated"] or target_results["truncated"] or len(paths) > limit),
-            "paths": [[node.model_dump(mode="json") for node in path] for path in paths[:limit]],
+            "paths": [list(path) for path in paths[:limit]],
         }
 
     def get_common_entities(self, src_name: str, tgt_name: str, limit: int = 20) -> dict:
@@ -147,7 +172,7 @@ class PrimeKGTools:
             tgt_name: Name or partial name of the target entity.
             limit: Maximum number of common entities to return.
         """
-        limit = max(1, min(limit, 20))
+        limit = max(1, min(limit, self._max_result_limit))
         source_results = self.search_nodes(name=src_name, limit=20)
         target_results = self.search_nodes(name=tgt_name, limit=20)
 
@@ -156,35 +181,21 @@ class PrimeKGTools:
         if not target_results["nodes"]:
             raise ValueError(f"No nodes found matching '{tgt_name}'")
 
-        source_nodes = [Node.model_validate(node) for node in source_results["nodes"]]
-        target_nodes = [Node.model_validate(node) for node in target_results["nodes"]]
-        network = self._graph.networkx_format
-
-        subgraph_nodes = set(source_nodes + target_nodes)
-        for node in tuple(subgraph_nodes):
-            subgraph_nodes.update(network.neighbors(node))
-        target_subgraph = network.subgraph(subgraph_nodes)
-
+        source_nodes = {node["node_name"] for node in source_results["nodes"]}
+        target_nodes = {node["node_name"] for node in target_results["nodes"]}
+        network = nx.Graph(self._graph.graph)
         common_entities = {
             entity
             for source in source_nodes
             for target in target_nodes
             if source != target
-            for entity in nx.common_neighbors(target_subgraph, source, target)
+            for entity in nx.common_neighbors(network, source, target)
         }
-        results = sorted(
-            common_entities,
-            key=lambda node: (
-                node.node_type.value,
-                node.node_name,
-                node.node_source,
-                node.node_id,
-            ),
-        )
+        results = sorted(common_entities, key=lambda node: (node.casefold(), node))
 
         return {
             "truncated": (source_results["truncated"] or target_results["truncated"] or len(results) > limit),
-            "common_entities": [node.model_dump(mode="json") for node in results[:limit]],
+            "common_entities": results[:limit],
         }
 
     def get_tools(self) -> list:
@@ -201,63 +212,106 @@ class PrimeKGTools:
         ]
 
 
-def get_primekg(raw_file_name: str, pkl_file_name: str) -> Graph:
+def get_primekg(
+        file_path: str, 
+        graph_path: str, 
+        allowed_types: set[str] = {"gene/protein", "drug", "effect/phenotype", "disease"},
+        ) -> PrimeKG:
     # convert file to path object
-    pkl_path = Path(pkl_file_name).resolve()
+    graph_path = Path(graph_path).resolve()
     # if Graph object already exists for PrimeKG load it and return it
-    if pkl_path.exists():
-        #
-        with open(pkl_path, "rb") as stream:
+    if graph_path.exists():
+        with open(graph_path, "rb") as stream:
             graph_obj = pickle.load(stream)
-        
         return graph_obj
 
     # convert file to path object
-    file_path = Path(raw_file_name).resolve()
-
-    if not file_path.is_file():
-        raise ValueError(f"File not found: {file_path}")
+    file_path = Path(file_path).resolve()
 
     # parse input file
-    df = pd.read_csv(file_path, sep=",", dtype={"x_id": str, "y_id": str})
-
-    # rename the "off-label use" relation to match the other's format
-    df["relation"] = [{"off-label use": "off_label_use"}.get(e, e) for e in df["relation"].tolist()]
-
+    if not file_path.is_file():
+        raise ValueError(f"File not found: {file_path}")
     #
-    all_nodes, all_edges = [], []
-    for row in df.itertuples(index=False):
-        source_node = Node(
-            node_id=row.x_id, 
-            node_name=row.x_name,
-            node_type=row.x_type,
-            node_source=row.x_source,
-            )
-        target_node = Node(
-            node_id=row.y_id, 
-            node_name=row.y_name,
-            node_type=row.y_type,
-            node_source=row.y_source,
-            )
-        relationship = Edge(
-            source=source_node,
-            target=target_node,
-            relation=row.relation,
-            display_relation=row.display_relation,
-        )
+    df = pd.read_csv(file_path, sep=",", dtype=str)
+    # subset edge types of interest
+    df = df[(df["x_type"].isin(allowed_types)) & (df["y_type"].isin(allowed_types))]
 
-        all_nodes.append(source_node)
-        all_nodes.append(target_node)
-        all_edges.append(relationship)
+    # node dictionary
+    node_dict = _get_node_dictionary(df=df)
+    edge_dict = _get_edge_dictionary(df=df)
 
-    # generate graph object
-    my_graph = Graph(
-        nodes=sorted(set(all_nodes), key=lambda node: (node.node_type.value, node.node_name)),
-        edges=all_edges,
-        )
+    my_primekg = PrimeKG(
+        node_dictionary=node_dict,
+        edge_dictionary=edge_dict,
+        node_types=sorted(node_dict.keys()),
+        nodes_per_type=_count_type_entities(d=node_dict),
+        edge_types=sorted(edge_dict.keys()),
+        edges_per_type=_count_type_entities(d=edge_dict),
+        graph=_get_graph(node_dictionary=node_dict, edge_dictionary=edge_dict),
+    )
+
     
     # save output graph object
-    with open(pkl_path, "wb") as stream:
-        pickle.dump(my_graph, stream)
+    with open(graph_path, "wb") as stream:
+        pickle.dump(my_primekg, stream)
 
-    return my_graph
+    return my_primekg
+
+
+def _count_type_entities(d: dict) -> dict[str, int]:
+    # store counts per node type
+    count_dict = {}
+
+    # get counts
+    for key, value in d.items():
+        count_dict[key] = len(value)
+
+    return count_dict
+
+
+def _get_graph(
+        node_dictionary: dict[str, list[str]], 
+        edge_dictionary: dict[str, list[tuple[str, str]]]
+        ) -> nx.MultiGraph:
+    # empty graph object
+    graph = nx.MultiGraph()
+
+    # add nodes to the graph
+    graph.add_nodes_from(chain.from_iterable(node_dictionary.values()))
+    
+    # add edges with edge type to the graph
+    for my_edge_type, my_edge_list in edge_dictionary.items():
+        for my_edge in my_edge_list:
+            graph.add_edge(my_edge[0], my_edge[1], relation=my_edge_type)
+
+    return graph
+
+
+def _get_node_dictionary(df: pd.DataFrame) -> dict[str, list[str]]:
+    # store the unique node names
+    node_dictionary = {}
+
+    # sorted node types
+    node_types = sorted(df["x_type"].unique())
+
+    for my_node_type in node_types:
+        # unique names in sorted order
+        tmp_df = df[df["x_type"] == my_node_type]
+        node_dictionary[my_node_type] = sorted(tmp_df["x_name"].unique())
+
+    return node_dictionary
+
+
+def _get_edge_dictionary(df: pd.DataFrame) -> dict[str, list[tuple[str, str]]]:
+    # store the unique source and destination pairs
+    edge_dictionary = {}
+
+    # sorted edge types
+    edge_types = sorted(df["relation"].unique())
+
+    for edge_type in edge_types:
+        # unique edges in sorted order
+        tmp_df = df[df["relation"] == edge_type]
+        edge_dictionary[edge_type] = sorted(set(zip(tmp_df["x_name"], tmp_df["y_name"])))
+
+    return edge_dictionary
