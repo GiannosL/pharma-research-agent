@@ -1,5 +1,8 @@
 import json
 import ollama
+from uuid import uuid4
+from pathlib import Path
+from datetime import datetime
 from inspect import signature
 
 from tools.primekg import get_primekg, PrimeKGTools
@@ -24,6 +27,8 @@ class ResearchAgent:
         self._tool_list = tools
         self._tool_registry = {t.__name__: t for t in tools}
         self._exec_history = []
+
+        self._message_history = []
 
         self._model_options = {
             "temperature": 0,
@@ -71,7 +76,9 @@ class ResearchAgent:
             options=self._model_options, 
             think=False,
             )
-        print(response)
+        # save the response
+        messages.append(response.message)
+        self._message_history.extend(messages)
 
         if response.done_reason == "length":
             raise RuntimeError("Research plan was truncated.")
@@ -176,7 +183,7 @@ class ResearchAgent:
                 )
             }
         ]
-
+        self._message_history.append(messages)
         successful_calls = 0
 
         for i in range(max_iter):
@@ -329,7 +336,26 @@ class ResearchAgent:
             think=False, 
             )
 
+        messages.append(response.message)
+        self._message_history.extend(messages)
+
         if response.done_reason == "length":
             return ("Warning: final report was truncated.\n\n" + (response.message.content or ""))
 
         return response.message.content or "No report generated."
+
+    def save_message_history(self, file_dir: str):
+        #
+        file_dir = Path(file_dir)
+        file_dir.mkdir(parents=False, exist_ok=True)
+
+        # unique run ID
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        run_id = f"{timestamp}_{uuid4().hex[:8]}"
+
+        # output file path
+        file_path = file_dir / f"{run_id}.json"
+
+        #
+        with open(file_path, "w", encoding="utf-8") as f:
+            json.dump(self._message_history, f, indent=4, ensure_ascii=False, default=lambda obj: obj.model_dump(mode="json"))

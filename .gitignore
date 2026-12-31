@@ -1,5 +1,6 @@
 # data and output files
 data/
+output/
 
 # any python cache folder
 __pycache__/
