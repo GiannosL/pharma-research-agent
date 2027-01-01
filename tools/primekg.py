@@ -297,7 +297,8 @@ def _get_node_dictionary(df: pd.DataFrame) -> dict[str, list[str]]:
     for my_node_type in node_types:
         # unique names in sorted order
         tmp_df = df[df["x_type"] == my_node_type]
-        node_dictionary[my_node_type] = sorted(tmp_df["x_name"].unique())
+        node_list = [n.lower() for n in tmp_df["x_name"].unique()]
+        node_dictionary[my_node_type] = sorted(node_list)
 
     return node_dictionary
 
@@ -312,6 +313,8 @@ def _get_edge_dictionary(df: pd.DataFrame) -> dict[str, list[tuple[str, str]]]:
     for edge_type in edge_types:
         # unique edges in sorted order
         tmp_df = df[df["relation"] == edge_type]
-        edge_dictionary[edge_type] = sorted(set(zip(tmp_df["x_name"], tmp_df["y_name"])))
+        edge_dictionary[edge_type] = sorted(
+            {(source.lower(), target.lower()) for source, target in zip(tmp_df["x_name"], tmp_df["y_name"])}
+        )
 
     return edge_dictionary
