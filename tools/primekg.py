@@ -1,3 +1,4 @@
+import math
 import pickle
 import pandas as pd
 import networkx as nx
@@ -14,6 +15,16 @@ class PrimeKGTools:
         # maximum limit for lists returned by the tools
         self._max_result_limit = 100
 
+        ## pathway scoring
+        # relationship-type -based node specificity
+        self._node_specificities = _get_relationship_based_node_specificity(
+            graph=graph.graph, 
+            relations=graph.edge_types,
+            )
+        #
+        self._alpha = 0.5
+        self._beta = 1.0
+        self._gamma = 0.5
 
     def search_nodes(self, name: str, node_type: str = "", limit: int = 20) -> dict:
         """
@@ -127,6 +138,12 @@ class PrimeKGTools:
             src_name: Name or partial name of the starting entity.
             tgt_name: Name or partial name of the target entity.
             limit: Maximum number of shortest paths to return.
+
+        Returns:
+            { 
+            "truncated": True | False,
+            "paths": [[(src, rel, tgt), (tgt, rel', tgt'), ...], ...]
+            }
         """
         limit = max(1, min(limit, self._max_result_limit))
         source_results = self.search_nodes(name=src_name, limit=20)
@@ -158,11 +175,33 @@ class PrimeKGTools:
             key=lambda path: (len(path), tuple(node.casefold() for node in path), path)
         )
 
+        # add relationship type and create triplets
+        ranked_paths = []
+        for my_path in paths:
+            my_triplet = []
+            path_cost = 0.0
+            
+            for src, tgt in zip(my_path[:-1], my_path[1:]):
+                features = network.get_edge_data(src, tgt)
+                rel = features["relation"]
+                #
+                my_triplet.append((src, rel, tgt))
+                # accumulate edge costs
+                path_cost += self._calculate_edge_cost(src, tgt, rel)
+
+            # calculate pathway relevance
+            relevance = 1 / (1 + path_cost)
+            #
+            ranked_paths.append({"path": my_triplet, "cost": path_cost, "relevance": relevance})
+
+        # sort pathways by descending relevance
+        ranked_paths.sort(key=lambda path: path["relevance"], reverse=True)
+
         return {
             "truncated": (source_results["truncated"] or target_results["truncated"] or len(paths) > limit),
-            "paths": [list(path) for path in paths[:limit]],
-        }
-
+            "paths": ranked_paths[:limit],
+            }
+    
     def get_common_entities(self, src_name: str, tgt_name: str, limit: int = 20) -> dict:
         """
         Find entities directly connected to matches for both names.
@@ -211,6 +250,18 @@ class PrimeKGTools:
             self.get_common_entities,
         ]
 
+    def _calculate_edge_cost(self, src: str, tgt: str, rel: str) -> float:
+
+        relation_weight = 0.5
+
+        source_specificity = self._node_specificities[rel][src]
+        target_specificity = self._node_specificities[rel][tgt]
+
+        edge_specificity = (source_specificity + target_specificity) / 2
+
+        cost = self._alpha + self._beta * (1 - relation_weight) + self._gamma * (1 - edge_specificity)
+
+        return cost
 
 def get_primekg(
         file_path: str, 
@@ -318,3 +369,34 @@ def _get_edge_dictionary(df: pd.DataFrame) -> dict[str, list[tuple[str, str]]]:
         )
 
     return edge_dictionary
+
+
+def _get_relationship_based_node_specificity(graph: nx.Graph, relations: list) -> dict:
+    raw_node_degrees = {relation: dict.fromkeys(graph.nodes, 0) for relation in relations}
+
+    for source, target, edge_data in graph.edges(data=True):
+        relation = edge_data["relation"]
+        raw_node_degrees[relation][source] += 1
+        raw_node_degrees[relation][target] += 1
+
+    # drop nodes that have degree zero within each relation
+    node_degrees = {}
+    for node_type, node_degree_dict in raw_node_degrees.items():
+        node_degrees[node_type] = {}
+        for node_, degree_ in node_degree_dict.items():
+            if degree_ > 0:
+                node_degrees[node_type][node_] = degree_
+
+    # calculate node specificities
+    specificity_dict = {}
+    for node_type, node_degree_dict in node_degrees.items():
+        specificity_dict[node_type] = {}
+        for node_, degree_ in node_degree_dict.items():
+            specificity_dict[node_type][node_] = _get_specificity(node_degree=degree_)
+
+    return specificity_dict
+
+
+def _get_specificity(node_degree: int) -> float:
+    """Calculate specificity of results given degree popularity (node degree)."""
+    return math.log2(3) / math.log2(2 + node_degree)
