@@ -119,7 +119,7 @@ class PrimeKGTools:
 
         return {"truncated": len(results) > limit, "edges": results[:limit],}
 
-    def get_shortest_paths(self, src_name: str, tgt_name: str, limit: int = 20) -> dict:
+    def get_pathways_between(self, src_name: str, tgt_name: str, limit: int = 20) -> dict:
         """
         Retrieve the shortest paths between entities matching the given names.
 
@@ -206,8 +206,8 @@ class PrimeKGTools:
         return [
             self.search_nodes,
             self.get_edges,
-            self.get_edges_between,
-            self.get_shortest_paths,
+            #self.get_edges_between,
+            self.get_pathways_between,
             self.get_common_entities,
         ]
 

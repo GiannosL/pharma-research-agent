@@ -32,7 +32,7 @@ class ResearchAgent:
 
         self._model_options = {
             "temperature": 0,
-            "num_predict": 512,
+            "num_predict": 1024,
             "num_ctx": 4096,
         }
 

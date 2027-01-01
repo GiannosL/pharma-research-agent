@@ -11,19 +11,16 @@ def main():
         )
     
     user_query = """
-    Investigate the potential of repurposing metformin for liver fibrosis.
-
-    Identify:
-    1. Known indications of metformin.
-    2. Molecular targets of metformin.
-    3. Proteins associated with liver fibrosis.
-    4. Potential shared molecular mechanisms.
+    Identify and list for me potential pathways between metformin and type 2 diabetes.
     """
 
     response = research_assistant.run(query=user_query, max_iter=5)
     print(response)
 
-    print("[x] Done! [x]")
+    # save output history from session
+    research_assistant.save_message_history(file_dir="output/")
+
+    print("\n[x] Done! [x]")
 
 
 def debugging_main():
@@ -49,4 +46,4 @@ def debugging_main():
 
 
 if __name__ == "__main__":
-    debugging_main()
+    main()
